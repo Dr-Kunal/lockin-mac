@@ -25,6 +25,7 @@ import SwiftUI
             installed = false; return
         }
         installed = true
+        if state.active && !s.active { chime("Glass") }
         // The service saves every few seconds; count down smoothly in between.
         if let m = (try? FileManager.default.attributesOfItem(atPath: Paths.state))?[.modificationDate] as? Date, s.active {
             var t = s; t.remaining = max(1, s.remaining - min(max(0, Date().timeIntervalSince(m)), 6)); state = t

@@ -94,7 +94,7 @@ struct BreakHistory {
 
         if demo > 0 {
             demo -= 1; left = demo
-            if demo == 0 { closeAll() } else { holdKeyboard() }
+            if demo == 0 { closeAll(); chime("Glass") } else { holdKeyboard() }
             return
         }
         let wanted = settings.enabled && (!settings.sessionsOnly || sessionActive())
@@ -118,8 +118,8 @@ struct BreakHistory {
     private func handle(_ e: EngineEvent) {
         switch e {
         case .preBreakStarted(let t): type = t; left = engine.config.preBreakSec; showBanner()
-        case .breakStarted(let t): type = t; left = engine.config.duration(of: t); showBlack()
-        case .breakCompleted: closeAll(); history.change { $0.taken += 1 }; history.save()
+        case .breakStarted(let t): type = t; left = engine.config.duration(of: t); showBlack(); chime("Tink")
+        case .breakCompleted: closeAll(); chime("Glass"); history.change { $0.taken += 1 }; history.save()
         case .breakSkipped: closeAll(); history.change { $0.skipped += 1 }; history.save()
         case .breakPostponed: closeAll()
         case .naturalBreak: break
@@ -134,6 +134,7 @@ struct BreakHistory {
         guard windows.isEmpty, banner == nil else { return }
         demo = 10; left = 10; type = .mini
         showBlack()
+        chime("Tink")
     }
     var canTakeNow: Bool { running && windows.isEmpty }
 
@@ -196,6 +197,13 @@ final class CoverPanel: NSPanel {
     override func keyDown(with event: NSEvent) {}
     override func performKeyEquivalent(with event: NSEvent) -> Bool { true }
     override func cancelOperation(_ sender: Any?) {}
+}
+
+@MainActor func chime(_ name: String) {
+    guard let s = NSSound(named: name) else { return }
+    s.stop()
+    s.volume = 0.5
+    s.play()
 }
 
 func shortClock(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
