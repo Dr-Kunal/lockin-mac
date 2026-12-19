@@ -56,9 +56,9 @@ struct BreakHistory {
     @Published private(set) var type = BreakType.mini
 
     private var engine: BreakEngine
-    private var running = false, seconds = 0
+    private var running = false, seconds = 0, demo = 0
     private let activity = ActivityMonitor(), calls = SmartPauseMonitor()
-    private var windows: [NSWindow] = [], banner: NSPanel?, previousApp: NSRunningApplication?
+    private var windows: [NSWindow] = [], banner: NSPanel?
     private var timer: Timer?
     var sessionActive: () -> Bool = { false }
 
@@ -74,6 +74,11 @@ struct BreakHistory {
         }
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         RunLoop.main.add(t, forMode: .common)
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.holdKeyboard() }
+            }
+        }
         timer = t
     }
 
@@ -87,6 +92,11 @@ struct BreakHistory {
         seconds += 1
         if seconds % 60 == 0 { history.save() }
 
+        if demo > 0 {
+            demo -= 1; left = demo
+            if demo == 0 { closeAll() } else { holdKeyboard() }
+            return
+        }
         let wanted = settings.enabled && (!settings.sessionsOnly || sessionActive())
         if wanted != running {
             running = wanted
@@ -99,7 +109,7 @@ struct BreakHistory {
         engine.tick(idle: idle < 60 ? 0 : idle, smartPaused: settings.waitForCalls && calls.isBusy())
         switch engine.phase {
         case .working(let s): status = "Next break in \(s < 60 ? "\(s) s" : lengthText(s / 60))"
-        case .preBreak(let s, _), .inBreak(let s, _): left = s; status = "Break"
+        case .preBreak(let s, _), .inBreak(let s, _): left = s; status = "Break"; holdKeyboard()
         case .smartPaused: status = "Break waits until your call ends"
         case .paused: status = ""
         }
@@ -117,19 +127,26 @@ struct BreakHistory {
     }
 
     func now() { if running { engine.startBreakNow(.mini) } }
-    func skip() { engine.skip() }
-    func postpone() { engine.postpone() }
+    func skip() { if demo > 0 { demo = 0; closeAll() } else { engine.skip() } }
+    func postpone() { if demo > 0 { skip() } else { engine.postpone() } }
+    /// Ten seconds of the real thing. Not counted.
+    func tryIt() {
+        guard windows.isEmpty, banner == nil else { return }
+        demo = 10; left = 10; type = .mini
+        showBlack()
+    }
     var canTakeNow: Bool { running && windows.isEmpty }
 
     // Windows are made fresh for each break and dropped after it, so none goes stale across sleep or Spaces.
     private func showBlack() {
         closeAll()
-        previousApp = NSWorkspace.shared.frontmostApplication
         for screen in NSScreen.screens {
-            let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            // Only a non-activating panel may cover other apps' full-screen spaces; a plain window stays on its own desktop.
+            let w = CoverPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
+            w.hidesOnDeactivate = false
             w.level = .screenSaver
-            w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+            w.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             w.backgroundColor = .black
             w.contentView = NSHostingView(rootView: BlackBreak(breaks: self))
             w.setFrame(screen.frame, display: true)
@@ -138,7 +155,14 @@ struct BreakHistory {
             NSAnimationContext.runAnimationGroup { $0.duration = 0.6; w.animator().alphaValue = 1 }
             windows.append(w)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        holdKeyboard()
+    }
+
+    /// Swiping to another space or switching apps hands the keyboard back, so take it again.
+    private func holdKeyboard() {
+        guard let first = windows.first, !windows.contains(where: \.isKeyWindow) else { return }
+        windows.forEach { $0.orderFrontRegardless() }
+        first.makeKey()
     }
 
     private func showBanner() {
@@ -163,9 +187,15 @@ struct BreakHistory {
         guard !windows.isEmpty else { return }
         windows.forEach { $0.orderOut(nil); $0.contentView = nil }
         windows = []
-        if previousApp?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp?.activate() }
-        previousApp = nil
     }
+}
+
+/// Takes key presses during a break and drops them.
+final class CoverPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override func keyDown(with event: NSEvent) {}
+    override func performKeyEquivalent(with event: NSEvent) -> Bool { true }
+    override func cancelOperation(_ sender: Any?) {}
 }
 
 func shortClock(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
@@ -224,6 +254,7 @@ struct BreaksView: View {
                         Text(breaks.status.isEmpty ? "The screen goes black for a moment, so you rest." : breaks.status).foregroundStyle(Look.soft).monospacedDigit()
                     }
                     Spacer()
+                    Button("Try it") { breaks.tryIt() }.buttonStyle(PillStyle()).help("Show a 10 second break")
                     Toggle("Breaks", isOn: $breaks.settings.enabled).toggleStyle(.switch).labelsHidden().controlSize(.large)
                 }
                 Panel {
