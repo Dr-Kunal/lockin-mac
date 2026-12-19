@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="128" alt="">
+
 # LockIn for Mac
 
 Block distracting sites and apps until a timer ends. There is no stop button.

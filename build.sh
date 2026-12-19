@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-rm -rf build && mkdir -p build/LockIn.app/Contents/MacOS
+rm -rf build && mkdir -p build/LockIn.app/Contents/{MacOS,Resources}
+cp Resources/LockIn.icns build/LockIn.app/Contents/Resources/
 swiftc -O Core/Core.swift Daemon/DNS.swift Daemon/Portal.swift Tests/main.swift -o build/tests && build/tests
 swiftc -O Core/Core.swift Daemon/*.swift -o build/lockind
 swiftc -O Core/Core.swift MCP/main.swift -o build/LockIn.app/Contents/MacOS/lockin-mcp
@@ -13,6 +14,7 @@ cat > build/LockIn.app/Contents/Info.plist <<'P'
 <key>CFBundleIdentifier</key><string>app.lockin.mac</string>
 <key>CFBundleName</key><string>LockIn</string>
 <key>CFBundleExecutable</key><string>LockIn</string>
+<key>CFBundleIconFile</key><string>LockIn</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
