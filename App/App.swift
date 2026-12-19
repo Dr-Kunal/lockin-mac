@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 @MainActor final class Store: ObservableObject {
@@ -116,15 +117,38 @@ import SwiftUI
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ n: Notification) {
+        // Opened by macOS at login: stay in the menu bar.
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        if e?.eventID == kAEOpenApplication, e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem {
+            DispatchQueue.main.async { NSApp.windows.filter { $0.identifier?.rawValue.hasPrefix("main") == true }.forEach { $0.close() } }
+        }
+        if !UserDefaults.standard.bool(forKey: "loginItemSet") {
+            do { try SMAppService.mainApp.register(); UserDefaults.standard.set(true, forKey: "loginItemSet") }
+            catch { NSLog("LockIn: could not add itself to login items: \(error)") }
+        }
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
+}
+
 @main struct LockInApp: App {
-    @StateObject private var store = Store()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @StateObject private var store: Store
+    @StateObject private var breaks: Breaks
+    init() {
+        let s = Store(), b = Breaks()
+        b.sessionActive = { [weak s] in s?.state.active ?? false }
+        _store = StateObject(wrappedValue: s)
+        _breaks = StateObject(wrappedValue: b)
+    }
     var body: some Scene {
-        Window("LockIn", id: "main") { ContentView().environmentObject(store).frame(minWidth: 500, minHeight: 730).preferredColorScheme(.dark)
+        Window("LockIn", id: "main") { ContentView().environmentObject(store).environmentObject(breaks).frame(minWidth: 500, minHeight: 730).preferredColorScheme(.dark)
             .onOpenURL { store.open($0) } }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 540, height: 800)
         MenuBarExtra {
-            MenuContent().environmentObject(store)
+            MenuContent().environmentObject(store).environmentObject(breaks)
         } label: {
             Image(systemName: store.state.active ? "lock.fill" : "lock.open")
             if store.state.active { Text(clock(store.state.remaining)) }
@@ -134,11 +158,20 @@ import SwiftUI
 
 struct MenuContent: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var breaks: Breaks
     @Environment(\.openWindow) private var openWindow
+    @SwiftUI.State private var atLogin = SMAppService.mainApp.status == .enabled
     var body: some View {
         Text(store.state.active ? "Focused for \(clock(store.state.remaining))" : "No session running")
         Button("Open LockIn") { openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true) }
+        if !breaks.status.isEmpty { Text(breaks.status) }
+        Button("Take a break now") { breaks.now() }.disabled(!breaks.canTakeNow)
         Divider()
+        Toggle("Open at login", isOn: Binding(get: { atLogin }, set: { on in
+            do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
+            catch { NSLog("LockIn: login item: \(error)") }
+            atLogin = SMAppService.mainApp.status == .enabled
+        }))
         Button("Quit") { NSApp.terminate(nil) }
     }
 }

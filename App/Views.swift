@@ -129,8 +129,8 @@ struct Dial<Center: View>: View {
 
 // MARK: shell
 
-enum Page: String, CaseIterable { case session = "Session", apps = "Apps", schedule = "Plans"
-    var icon: String { switch self { case .session: "timer"; case .apps: "square.grid.2x2"; case .schedule: "calendar" } }
+enum Page: String, CaseIterable { case session = "Session", breaks = "Breaks", apps = "Apps", schedule = "Plans"
+    var icon: String { switch self { case .session: "timer"; case .breaks: "moon"; case .apps: "square.grid.2x2"; case .schedule: "calendar" } }
 }
 
 struct ContentView: View {
@@ -158,6 +158,7 @@ struct ContentView: View {
                 }
                 switch page {
                 case .session: SessionView()
+                case .breaks: BreaksView()
                 case .apps: AppsView()
                 case .schedule: ScheduleView()
                 }

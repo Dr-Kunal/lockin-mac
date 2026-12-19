@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf build && mkdir -p build/LockIn.app/Contents/{MacOS,Resources}
 cp Resources/LockIn.icns build/LockIn.app/Contents/Resources/
-swiftc -O Core/Core.swift Daemon/DNS.swift Daemon/Portal.swift Tests/main.swift -o build/tests && build/tests
+swiftc -O Core/Core.swift Daemon/DNS.swift Daemon/Portal.swift App/BreakEngine.swift Tests/main.swift -o build/tests && build/tests
 swiftc -O Core/Core.swift Daemon/*.swift -o build/lockind
 swiftc -O Core/Core.swift MCP/main.swift -o build/LockIn.app/Contents/MacOS/lockin-mcp
 swiftc -O -parse-as-library Core/Core.swift App/*.swift -o build/LockIn.app/Contents/MacOS/LockIn

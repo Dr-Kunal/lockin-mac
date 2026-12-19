@@ -55,4 +55,17 @@ check(lengthText(1) == "1 min" && lengthText(90) == "1 h 30 min" && lengthText(1
 check(clock(59) == "0:00:59" && clock(2 * 86400 + 3661) == "2d 1:01:01", "countdown text")
 check(canHide("bad.example", Config()), "can hide")
 for s in ["github.com", "gist.github.com", "apple.com", "com", "Bad.example", "a.b\nc.d"] { check(!canHide(s, Config()), "must not hide \(s)") }
+var ec = EngineConfig()
+ec.miniIntervalSec = 10; ec.miniDurationSec = 3; ec.longDurationSec = 6; ec.longEvery = 2; ec.preBreakSec = 2; ec.postponeSec = 5; ec.naturalRestSec = 8; ec.resetAfterIdleSec = 5
+func engineRun(_ c: EngineConfig, _ body: (BreakEngine, (Int) -> Void) -> Void) -> [EngineEvent] {
+    let g = BreakEngine(config: c); var log: [EngineEvent] = []
+    g.onEvent = { log.append($0) }
+    body(g) { for _ in 0..<$0 { g.tick(idle: 0, smartPaused: false) } }
+    return log
+}
+check(engineRun(ec) { _, go in go(15); go(18) } == [.preBreakStarted(.mini), .breakStarted(.mini), .breakCompleted(.mini), .preBreakStarted(.long), .breakStarted(.long), .breakCompleted(.long)], "short then long break")
+check(engineRun(ec) { g, go in go(12); g.skip() }.last == .breakSkipped(.mini), "skip")
+check(engineRun(ec) { g, go in go(12); g.postpone(); go(7) }.suffix(3) == [.breakPostponed(.mini), .preBreakStarted(.mini), .breakStarted(.mini)], "postponed break returns")
+ec.strictMini = true
+check(engineRun(ec) { g, go in go(12); g.skip(); g.postpone() }.last == .breakStarted(.mini), "no skipping when strict")
 print("all checks passed")
