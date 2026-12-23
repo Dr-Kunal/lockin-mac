@@ -59,7 +59,7 @@ object Rules {
 
     fun blockedAddress(text: String, focus: Boolean, filter: Set<String>): Boolean {
         val h = host(text) ?: return false
-        return under(h, alwaysSites) || isShorts(text) || (focus && (under(h, focusSites) || under(h, filter)))
+        return under(h, alwaysSites) || under(h, filter) || isShorts(text) || (focus && under(h, focusSites))
     }
 
     fun lengthText(minutes: Long): String {

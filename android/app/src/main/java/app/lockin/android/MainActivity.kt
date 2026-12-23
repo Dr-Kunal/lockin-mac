@@ -90,13 +90,13 @@ class MainActivity : Activity() {
 
         page.addView(card {
             addView(text("Always blocked", 17f, TEXT, bold = true))
-            addView(text("Instagram, Reels, YouTube Shorts, TikTok, Tor", 14f, SOFT), gap(4))
+            addView(text("Instagram, Reels, YouTube Shorts, TikTok, Tor, and sites on the filter list", 14f, SOFT), gap(4))
         }, gap(16))
 
         page.addView(card {
             addView(text("Blocked during focus", 17f, TEXT, bold = true))
             addView(text(if (active) "You can add apps now. Removing waits until focus ends." else "Tick the apps that distract you.", 14f, SOFT), gap(4))
-            addView(text("Sites: YouTube, Facebook, X, Reddit, Netflix and more, plus a filter list.", 14f, SOFT), gap(4))
+            addView(text("Sites: YouTube, Facebook, X, Reddit, Netflix and more.", 14f, SOFT), gap(4))
             val chosen = focus.apps
             launcherApps().sortedWith(compareBy({ it.first !in chosen }, { it.second.lowercase() })).forEach { (pkg, name) ->
                 if (pkg in Rules.alwaysApps) return@forEach

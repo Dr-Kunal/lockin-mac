@@ -27,7 +27,7 @@ class RulesTest {
         assertTrue(Rules.blockedAddress("youtube.com/watch?v=abc", true, emptySet()))
         assertTrue(Rules.blockedAddress("old.reddit.com/r/x", true, emptySet()))
         assertTrue(Rules.blockedAddress("bad.example", true, setOf("bad.example")))
-        assertFalse(Rules.blockedAddress("bad.example", false, setOf("bad.example")))
+        assertTrue(Rules.blockedAddress("www.bad.example/x", false, setOf("bad.example")))
     }
 
     @Test fun text() {
