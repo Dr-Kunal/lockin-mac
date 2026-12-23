@@ -53,6 +53,14 @@ python3 tools/guardrails.py profile      # browser lock: approve it in System Se
 
 The browser lock keeps Chrome to the extensions it already has, with no private windows and SafeSearch on. Brave becomes a small browser for YouTube, Google and the one work site that needs the bundled VPN extension. Run `hosts` again now and then for the newest list.
 
+### Setting up another Mac the same way
+
+1. Install LockIn (above), open it, and allow it to control your browsers when asked.
+2. `sudo python3 tools/guardrails.py hosts`
+3. Install the browsers you use first (Chrome with its extensions, Brave), then run `python3 tools/guardrails.py profile`, approve it in System Settings > General > Device Management, and quit and reopen both browsers.
+4. Safari: System Settings > Screen Time > Content & Privacy > App Store, Media, Web & Games > Access to Web Content > Limit Adult Websites.
+5. In LockIn, set your Focus and Challenge lists, then start the Challenge.
+
 ## Before your first session
 
 - **You can't stop a session early.** Start with a few minutes.
@@ -101,4 +109,4 @@ Swift, with no dependencies. `Core` holds the shared rules, `Daemon` the system 
 
 `android/` holds LockIn for Android phones (Android 12 or newer). It blocks Instagram, TikTok, Reels and YouTube Shorts all the time, and adds a Focus timer (1 minute to 1 day, extendable) that blocks chosen apps and sites, turns the screen grey and silences notifications while calls still ring. A home-screen widget starts it.
 
-Build with `cd android && ./gradlew assembleRelease`, then install `app/build/outputs/apk/release/app-release.apk`. Turn LockIn on under Settings > Accessibility.
+Build with `cd android && ./gradlew assembleRelease`, then install `app/build/outputs/apk/release/app-release.apk`. Turn LockIn on under Settings > Accessibility. Apps needed for money and work (for now Slice) are never blocked, even if tapped by mistake: see `neverBlock` in `Store.kt`.
