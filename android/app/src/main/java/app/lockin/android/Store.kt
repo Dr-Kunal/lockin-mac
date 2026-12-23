@@ -60,7 +60,14 @@ object Store {
         if (::app.isInitialized) return
         app = ctx.applicationContext
         config = p.getString("config", null)?.let { runCatching { decode(JSONObject(it)) }.getOrNull() } ?: Config()
+        // Never blocked: apps needed for money and work.
+        if (config.apps.any { it in neverBlock }) {
+            config = config.copy(apps = config.apps - neverBlock)
+            p.edit().putString("config", encode(config).toString()).commit()
+        }
     }
+
+    private val neverBlock = setOf("indwin.c3.shareapp")
 
     // --- session
 
