@@ -12,6 +12,7 @@ enum Look {
     static func accent(_ m: Mode) -> Color {
         m == .block ? Color(red: 1.0, green: 0.62, blue: 0.38) : Color(red: 0.40, green: 0.83, blue: 0.75)
     }
+    static let challenge = Color(red: 0.72, green: 0.62, blue: 1.0)
     static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .medium, design: .rounded) }
 }
 
@@ -129,8 +130,8 @@ struct Dial<Center: View>: View {
 
 // MARK: shell
 
-enum Page: String, CaseIterable { case session = "Session", breaks = "Breaks", apps = "Apps", schedule = "Plans"
-    var icon: String { switch self { case .session: "timer"; case .breaks: "moon"; case .apps: "square.grid.2x2"; case .schedule: "calendar" } }
+enum Page: String, CaseIterable { case session = "Session", challenge = "Challenge", breaks = "Breaks", apps = "Apps", schedule = "Plans"
+    var icon: String { switch self { case .session: "timer"; case .challenge: "flag"; case .breaks: "moon"; case .apps: "square.grid.2x2"; case .schedule: "calendar" } }
 }
 
 struct ContentView: View {
@@ -152,12 +153,13 @@ struct ContentView: View {
                 Label($0, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
             }
             if store.installed {
-                if store.state.portal && store.state.active {
+                if store.state.portal && store.state.locked {
                     Label("No internet yet. If your Wi-Fi has a login page, you can sign in now.", systemImage: "wifi.exclamationmark")
                         .font(.callout).foregroundStyle(Look.soft)
                 }
                 switch page {
                 case .session: SessionView()
+                case .challenge: ChallengeView()
                 case .breaks: BreaksView()
                 case .apps: AppsView()
                 case .schedule: ScheduleView()
@@ -191,6 +193,7 @@ struct SessionView: View {
     @SwiftUI.State private var confirmingDay = false
 
     var body: some View {
+        if store.state.inChallenge { Panel { ChallengeProgress() } }
         if store.state.active { running } else { setup }
     }
 
@@ -281,16 +284,18 @@ struct SessionView: View {
 struct SiteList: View {
     @EnvironmentObject var store: Store
     let mode: Mode
+    var challenge = false
     @SwiftUI.State private var text = ""
     @SwiftUI.State private var hiding: [String] = []
     @SwiftUI.State private var note: String?
 
-    private var key: WritableKeyPath<Config, [String]> { mode == .block ? \.sites : \.allowed }
-    private var active: Bool { store.state.active }
+    private var key: WritableKeyPath<Config, [String]> { challenge ? \.challengeSites : mode == .block ? \.sites : \.allowed }
+    private var active: Bool { challenge ? store.state.inChallenge : store.state.active }
     private var canAdd: Bool { mode == .block || !active }
     private var entered: [String] { text.split { $0 == "," || $0.isWhitespace }.compactMap { normalizeDomain(String($0)) } }
     private var title: String {
-        if mode == .block { return active ? "Blocked sites. You can add more now." : "Blocked sites" }
+        if challenge { return active ? "Blocked for the whole challenge. You can add more now." : "Blocked for the whole challenge" }
+        if mode == .block { return active ? "Blocked sites. You can add more now." : "Blocked during a focus session" }
         return active ? "Only these sites are open" : "Only these sites stay open"
     }
 
@@ -305,8 +310,8 @@ struct SiteList: View {
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .background(.black.opacity(0.25), in: .rect(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Look.line))
-                        Button("Add", action: add).buttonStyle(PillStyle(selected: !entered.isEmpty, tint: Look.accent(mode))).disabled(entered.isEmpty)
-                        if mode == .block {
+                        Button("Add", action: add).buttonStyle(PillStyle(selected: !entered.isEmpty, tint: challenge ? Look.challenge : Look.accent(mode))).disabled(entered.isEmpty)
+                        if mode == .block && !challenge {
                             Button(action: askToHide) { Image(systemName: "eye.slash").frame(height: 15) }
                                 .buttonStyle(PillStyle()).disabled(entered.isEmpty)
                                 .help("Add privately: blocked for good, never listed").accessibilityLabel("Add privately")
@@ -361,14 +366,19 @@ struct SiteList: View {
 
 struct AppsView: View {
     @EnvironmentObject var store: Store
+    @SwiftUI.State private var forChallenge = false
     @SwiftUI.State private var apps: [(id: String, name: String, icon: NSImage)] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Apps to close").font(.title2.weight(.semibold))
-                Text("Pick the ones that pull you away. They stay closed during a session.").foregroundStyle(Look.soft)
+                Text("Pick the ones that pull you away. They stay closed while that timer runs.").foregroundStyle(Look.soft)
             }
+            Picker("Close during", selection: $forChallenge) {
+                Text("Focus session").tag(false)
+                Text("Challenge").tag(true)
+            }.pickerStyle(.segmented).labelsHidden()
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) { ForEach(apps, id: \.id, content: tile) }
             }
@@ -377,9 +387,11 @@ struct AppsView: View {
     }
 
     private func tile(_ a: (id: String, name: String, icon: NSImage)) -> some View {
-        let on = store.state.config.apps.contains(a.id), tint = Look.accent(.block)
+        let key: WritableKeyPath<Config, [String]> = forChallenge ? \.challengeApps : \.apps
+        let on = store.state.config[keyPath: key].contains(a.id), tint = forChallenge ? Look.challenge : Look.accent(.block)
+        let running = forChallenge ? store.state.inChallenge : store.state.active
         return Button {
-            store.update { c in c.apps.removeAll { $0 == a.id }; if !on { c.apps.append(a.id) } }
+            store.update { c in c[keyPath: key].removeAll { $0 == a.id }; if !on { c[keyPath: key].append(a.id) } }
         } label: {
             VStack(spacing: 8) {
                 Image(nsImage: a.icon).resizable().frame(width: 48, height: 48).saturation(on ? 0.15 : 1).opacity(on ? 0.6 : 1)
@@ -391,7 +403,7 @@ struct AppsView: View {
             .overlay(alignment: .topTrailing) { if on { Image(systemName: "lock.circle.fill").font(.title3).foregroundStyle(tint).padding(8) } }
             .contentShape(.rect(cornerRadius: 14))
         }
-        .buttonStyle(.plain).disabled(on && store.state.active).help(a.name)
+        .buttonStyle(.plain).disabled(on && running).help(a.name)
         .accessibilityLabel(a.name).accessibilityValue(on ? "Blocked" : "Not blocked")
     }
 
@@ -512,5 +524,77 @@ struct PlanCard: View {
             Text("Deep work").tag(Mode.allowOnly)
         }.pickerStyle(.segmented)
         Button("Delete plan") { store.update { $0.plans.removeAll { $0.id == plan.id } } }.buttonStyle(PillStyle())
+    }
+}
+
+// MARK: challenge
+
+struct ChallengeProgress: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        let s = store.state, len = max(s.challengeLength, s.challenge, 1), total = max(1, Int((len / 86400).rounded(.up)))
+        let day = min(Int((len - s.challenge) / 86400) + 1, total)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Challenge · day \(day) of \(total)", systemImage: "flag.fill").font(.headline).foregroundStyle(Look.challenge)
+                Spacer()
+                Text("\(clock(s.challenge)) left").monospacedDigit().foregroundStyle(Look.soft)
+            }
+            ProgressView(value: (len - s.challenge) / len).tint(Look.challenge)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The long timer. It runs on its own, and focus sessions can start and end on top of it.
+struct ChallengeView: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("challengeDays") private var days = 30
+    @SwiftUI.State private var confirming = false
+    @SwiftUI.State private var adding: Int?
+
+    var body: some View {
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Challenge").font(.title2.weight(.semibold))
+                Text("A long lock, counted in days, for what you never need. Focus sessions still work on top of it.").foregroundStyle(Look.soft)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Panel {
+                if store.state.inChallenge {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ChallengeProgress()
+                        HStack(spacing: 6) {
+                            ForEach([1, 7], id: \.self) { d in Button(d == 1 ? "Add 1 day" : "Add \(d) days") { adding = d } }
+                        }
+                        .buttonStyle(PillStyle())
+                        .disabled(store.state.challenge >= Double(maxChallengeDays) * 86400 - 60)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(days)").font(Look.number(44)).monospacedDigit()
+                            Text(days == 1 ? "day" : "days").foregroundStyle(Look.soft)
+                            Spacer()
+                            Stepper("Days", value: $days, in: 1...maxChallengeDays).labelsHidden()
+                        }
+                        HStack(spacing: 6) {
+                            ForEach([7, 14, 21, 30], id: \.self) { d in
+                                Button("\(d) days") { days = d }.buttonStyle(PillStyle(selected: days == d, tint: Look.challenge))
+                            }
+                        }
+                        Button("Start challenge") { confirming = true }.buttonStyle(PrimaryStyle(tint: Look.challenge))
+                    }
+                }
+            }
+            SiteList(mode: .block, challenge: true)
+        }
+        .confirmationDialog("Start a \(days)-day challenge?", isPresented: $confirming) {
+            Button("Start, lock me in") { store.send(Request(action: .challenge, minutes: days * 1440)) }
+        } message: {
+            Text("It can't be stopped early. These sites, the apps picked for the challenge and the safety filter stay on for \(days) \(days == 1 ? "day" : "days"). Anything you'll need in that time has to come off the list now.")
+        }
+        .confirmationDialog("Add \(adding ?? 0) \(adding == 1 ? "day" : "days") to the challenge?", isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } })) {
+            Button("Add") { if let d = adding { store.send(Request(action: .challenge, minutes: d * 1440)) } }
+        } message: { Text("Added time can't be taken back. A challenge can have up to 30 days left at a time.") }
     }
 }

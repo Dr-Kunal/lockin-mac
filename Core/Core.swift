@@ -21,8 +21,10 @@ struct Plan: Codable, Equatable, Identifiable {
 }
 
 struct Config: Codable, Equatable {
-    var sites = [
-        "youtube.com", "instagram.com", "facebook.com", "twitter.com", "x.com", "reddit.com",
+    var sites = ["youtube.com"]     // blocked during a focus session
+    /// Blocked for the whole challenge: the long timer, counted in days.
+    var challengeSites = [
+        "instagram.com", "facebook.com", "twitter.com", "x.com", "reddit.com",
         "tiktok.com", "netflix.com", "primevideo.com", "hotstar.com", "twitch.tv", "hulu.com",
         "dailymotion.com", "pinterest.com", "tumblr.com", "9gag.com", "buzzfeed.com",
     ]
@@ -32,6 +34,7 @@ struct Config: Codable, Equatable {
         "microsoft.com", "microsoftonline.com", "office.com", "sharepoint.com", "live.com", "intuit.com",
     ]
     var apps: [String] = []         // bundle identifiers
+    var challengeApps: [String] = []
     var plans: [Plan] = []
 
     init() {}
@@ -41,6 +44,8 @@ struct Config: Codable, Equatable {
         sites = try c.decodeIfPresent([String].self, forKey: .sites) ?? sites
         allowed = try c.decodeIfPresent([String].self, forKey: .allowed) ?? allowed
         apps = try c.decodeIfPresent([String].self, forKey: .apps) ?? apps
+        challengeSites = try c.decodeIfPresent([String].self, forKey: .challengeSites) ?? challengeSites
+        challengeApps = try c.decodeIfPresent([String].self, forKey: .challengeApps) ?? challengeApps
         plans = try c.decodeIfPresent([Plan].self, forKey: .plans) ?? plans
     }
 }
@@ -55,7 +60,13 @@ struct State: Codable {
     var lastRun: [String: String] = [:]     // plan id: day it last started
     var warning: String?
     var portal = false                      // waiting for a Wi-Fi login page
-    var active: Bool { remaining > 0 }
+    var challenge: Double = 0               // seconds left in the challenge
+    var challengeLength: Double = 0         // its full length, start plus everything added
+    var active: Bool { remaining > 0 }      // a focus session
+    var inChallenge: Bool { challenge > 0 }
+    var locked: Bool { active || inChallenge }
+    var blockedSites: [String] { unique((active ? config.sites : []) + (inChallenge ? config.challengeSites : [])) }
+    var blockedApps: [String] { unique((active ? config.apps : []) + (inChallenge ? config.challengeApps : [])) }
 
     init() {}
     init(from decoder: Decoder) throws {
@@ -69,11 +80,13 @@ struct State: Codable {
         lastRun = try c.decodeIfPresent([String: String].self, forKey: .lastRun) ?? lastRun
         warning = try c.decodeIfPresent(String.self, forKey: .warning)
         portal = try c.decodeIfPresent(Bool.self, forKey: .portal) ?? portal
+        challenge = try c.decodeIfPresent(Double.self, forKey: .challenge) ?? challenge
+        challengeLength = try c.decodeIfPresent(Double.self, forKey: .challengeLength) ?? challengeLength
     }
 }
 
 struct Request: Codable {
-    enum Action: String, Codable { case start, extend, config, hide, block, plan }
+    enum Action: String, Codable { case start, extend, config, hide, block, plan, challenge }   // challenge: starts one, or adds to it
     var action: Action
     var minutes: Int?
     var mode: Mode?
@@ -84,6 +97,7 @@ struct Request: Codable {
 }
 
 let maxSessionSeconds = 30.0 * 24 * 3600   // a start is at most one day; extensions can add up to this
+let maxChallengeDays = 30
 
 /// Slider stops: fine steps for short sessions, coarser ones up to a day.
 let lengthStops: [Int] = Array(1...5) + Array(stride(from: 10, through: 60, by: 5))
@@ -117,7 +131,7 @@ func validAppID(_ id: String) -> Bool {
         && !id.lowercased().hasPrefix("com.apple.") && id != "app.lockin.mac"
 }
 
-private func unique(_ a: [String]) -> [String] {
+func unique(_ a: [String]) -> [String] {
     var seen = Set<String>()
     return a.filter { seen.insert($0).inserted }
 }
@@ -127,6 +141,8 @@ func sanitize(_ c: Config) -> Config {
     c.sites = Array(unique(c.sites.compactMap(normalizeDomain)).prefix(900))
     c.allowed = Array(unique(c.allowed.compactMap(normalizeDomain)).prefix(900))
     c.apps = Array(unique(c.apps.filter(validAppID)).prefix(200))
+    c.challengeSites = Array(unique(c.challengeSites.compactMap(normalizeDomain)).prefix(900))
+    c.challengeApps = Array(unique(c.challengeApps.filter(validAppID)).prefix(200))
     var ids = Set<String>()
     c.plans = Array(c.plans.filter { !$0.id.isEmpty && $0.id.count <= 64 && ids.insert($0.id).inserted }.prefix(100)).map { p in
         var p = p
@@ -149,6 +165,8 @@ func rebase(current: Config, base: Config, proposed: Config) -> Config {
     out.sites = lists(current.sites, base.sites, proposed.sites)
     out.allowed = lists(current.allowed, base.allowed, proposed.allowed)
     out.apps = lists(current.apps, base.apps, proposed.apps)
+    out.challengeSites = lists(current.challengeSites, base.challengeSites, proposed.challengeSites)
+    out.challengeApps = lists(current.challengeApps, base.challengeApps, proposed.challengeApps)
     let old = Dictionary(base.plans.map { ($0.id, $0) }) { a, _ in a }, new = Dictionary(proposed.plans.map { ($0.id, $0) }) { a, _ in a }
     out.plans = current.plans.compactMap { p in
         guard let was = old[p.id] else { return p }
@@ -158,15 +176,19 @@ func rebase(current: Config, base: Config, proposed: Config) -> Config {
     return out
 }
 
-/// While a session runs, changes may only make it stricter.
-func merge(current: Config, proposed: Config, active: Bool) -> Config {
-    let p = sanitize(proposed)
-    guard active else { return p }
-    var out = current
-    out.sites = unique(current.sites + p.sites)
-    out.apps = unique(current.apps + p.apps)
-    out.allowed = current.allowed.filter(p.allowed.contains)
-    out.plans = current.plans + p.plans.filter { n in !current.plans.contains { $0.id == n.id } }
+/// While a timer runs, changes to its lists may only make it stricter.
+func merge(current: Config, proposed: Config, active: Bool, challenge: Bool = false) -> Config {
+    var out = sanitize(proposed)
+    if active {
+        out.sites = unique(current.sites + out.sites)
+        out.apps = unique(current.apps + out.apps)
+        out.allowed = current.allowed.filter(out.allowed.contains)
+        out.plans = current.plans + out.plans.filter { n in !current.plans.contains { $0.id == n.id } }
+    }
+    if challenge {
+        out.challengeSites = unique(current.challengeSites + out.challengeSites)
+        out.challengeApps = unique(current.challengeApps + out.challengeApps)
+    }
     return sanitize(out)
 }
 

@@ -29,9 +29,10 @@ func describe(_ s: State) -> String {
     if s.active {
         out.append("Session running: \(s.mode == .block ? "Block distractions" : "Deep work"), \(clock(s.remaining)) left.")
     } else { out.append("No session running.") }
+    if s.inChallenge { out.append("Challenge running: \(clock(s.challenge)) left. Blocked for the whole challenge: \(s.config.challengeSites.joined(separator: ", ")).") }
     if let w = s.warning { out.append("Warning: \(w)") }
     out.append("Today is \(dayKey(Date())), local time \(Date().formatted(date: .omitted, time: .shortened)).")
-    out.append("Blocked sites: \(s.config.sites.joined(separator: ", ")).")
+    out.append("Blocked during a focus session: \(s.config.sites.joined(separator: ", ")).")
     out.append("Sites open in Deep work: \(s.config.allowed.joined(separator: ", ")).")
     out.append(s.config.plans.isEmpty ? "No focus plans." : "Focus plans:\n" + s.config.plans.map { "- " + describe($0) }.joined(separator: "\n"))
     return out.joined(separator: "\n")

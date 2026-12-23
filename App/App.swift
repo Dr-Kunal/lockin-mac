@@ -41,12 +41,12 @@ import SwiftUI
     private var reloadedFor = "", reloading = false
     /// Pages opened before the session keep playing what they already downloaded, so reload them once the block is up.
     private func reloadIfNeeded() {
-        let key = state.active && state.applied ? state.config.sites.joined(separator: ",") : ""
+        let key = state.locked && state.applied ? state.blockedSites.joined(separator: ",") : ""
         guard key != reloadedFor, !reloading else { return }
         reloadedFor = key
         guard !key.isEmpty else { return }
         reloading = true
-        let sites = expandedSites(state.config.sites)
+        let sites = expandedSites(state.blockedSites)
         Task {
             for wait in [4, 8] {
                 try? await Task.sleep(for: .seconds(wait))
@@ -75,7 +75,7 @@ import SwiftUI
 
     func hide(_ sites: [String]) {
         send(Request(action: .hide, sites: sites))
-        guard state.active else { return }
+        guard state.locked else { return }
         Task {
             try? await Task.sleep(for: .seconds(4))
             reloadTabs(on: expandedSites(sites))
@@ -86,7 +86,7 @@ import SwiftUI
         let base = state.config
         var c = base
         change(&c)
-        state.config = merge(current: state.config, proposed: c, active: state.active)
+        state.config = merge(current: state.config, proposed: c, active: state.active, challenge: state.inChallenge)
         send(Request(action: .config, config: c, base: base))
     }
 }

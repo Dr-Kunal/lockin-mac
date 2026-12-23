@@ -108,7 +108,7 @@ func networkDNS() -> [String] {
 var portalDNS: [String] = []
 
 func checkPortal() {
-    portal.wanted = state.active
+    portal.wanted = state.locked
     state.portal = portal.missing
     portalDNS = state.portal ? networkDNS() : []
 }
@@ -122,10 +122,10 @@ func enforceDNS() {
     state.warning = proxy == nil ? "The DNS filter could not start, so this session is weaker than it should be." : nil
     if proxy == nil { log("cannot listen on port 53") }
     if extraList.isEmpty { state.warning = "A filter list is missing. Install LockIn again."; log("extra.txt missing") }
-    proxy?.rules = DNSRules(blocked: Set(expandedSites(state.config.sites + hidden) + ["mask.icloud.com", "mask-h2.icloud.com", "use-application-dns.net",
+    proxy?.rules = DNSRules(blocked: Set(expandedSites(state.blockedSites + hidden) + ["mask.icloud.com", "mask-h2.icloud.com", "use-application-dns.net",
                                                                                "duckduckgo.com"]),     // its strict mode cannot be enforced
                             extra: extraList,
-                            allowed: state.mode == .allowOnly && !state.portal ? Set(state.config.allowed + essentials) : nil,
+                            allowed: state.active && state.mode == .allowOnly && !state.portal ? Set(state.config.allowed + essentials) : nil,
                             fallback: portalDNS)
     let target = proxy == nil ? familyDNS : ["127.0.0.1"]
     for s in services() {
@@ -138,7 +138,7 @@ func enforceDNS() {
 
 func enforceHosts() {
     guard let d = FileManager.default.contents(atPath: "/etc/hosts") else { log("no /etc/hosts"); return }
-    let old = String(decoding: d, as: UTF8.self), new = renderHosts(old, sites: state.config.sites)
+    let old = String(decoding: d, as: UTF8.self), new = renderHosts(old, sites: state.blockedSites)
     if old != new { write(Data(new.utf8), to: "/private/etc/hosts"); flushDNS() }
 }
 
@@ -159,7 +159,7 @@ func enforcePF() {
 }
 
 func enforceApps() {
-    let blocked = Set(state.config.apps).union(otherBrowsers)
+    let blocked = Set(state.blockedApps).union(otherBrowsers)
     var pids = [pid_t](repeating: 0, count: 8192)
     let n = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
     var ids: [String: String] = [:]
@@ -223,12 +223,29 @@ func begin(seconds: Double, mode: Mode) {
 func handle(_ r: Request) {
     switch r.action {
     case .start:
-        guard !state.active, !state.applied, let m = r.minutes, (1...1440).contains(m) else { return }
+        guard !state.active, state.inChallenge || !state.applied, let m = r.minutes, (1...1440).contains(m) else { return }
         begin(seconds: Double(m) * 60, mode: r.mode ?? .block)
     case .extend:
         guard state.active, let m = r.minutes, (1...1440).contains(m) else { return }
         state.remaining = max(state.remaining, min(state.remaining + Double(m) * 60, maxSessionSeconds))
         save()
+    case .challenge:
+        guard let m = r.minutes, (1...maxChallengeDays * 1440).contains(m) else { return }
+        let cap = Double(maxChallengeDays) * 86400
+        if state.inChallenge {
+            let added = min(state.challenge + Double(m) * 60, cap) - state.challenge
+            guard added > 0 else { return }
+            state.challenge += added
+            state.challengeLength += added
+            save()
+        } else {
+            guard state.active || !state.applied else { return }
+            state.challenge = min(Double(m) * 60, cap)
+            state.challengeLength = state.challenge
+            log("challenge started: \(Int(state.challenge))s")
+            save()
+            enforce()
+        }
     case .block:
         var c = state.config
         c.sites += r.sites ?? []
@@ -243,13 +260,13 @@ func handle(_ r: Request) {
         save()
     case .hide:
         hide(r.sites ?? [])
-        if state.active { enforce(); dropBrowserConnections() }
+        if state.locked { enforce(); dropBrowserConnections() }
     case .config:
         guard var c = r.config else { return }
         if let b = r.base { c = rebase(current: state.config, base: b, proposed: c) }
-        state.config = merge(current: state.config, proposed: c, active: state.active)
+        state.config = merge(current: state.config, proposed: c, active: state.active, challenge: state.inChallenge)
         save()
-        if state.active { enforce(); dropBrowserConnections() }
+        if state.locked { enforce(); dropBrowserConnections() }
     }
 }
 
@@ -276,13 +293,14 @@ if !FileManager.default.fileExists(atPath: Paths.state) { save() }
 var last = uptime(), tick = 0
 while true {
     autoreleasepool {
-        let now = uptime(), wasActive = state.active
+        let now = uptime(), wasLocked = state.locked
         state.remaining = max(0, state.remaining - (now - last))
+        state.challenge = max(0, state.challenge - (now - last))
         last = now
-        if state.active {
+        if state.locked {
             if tick % 2 == 0 { enforceApps() }
             if tick % 5 == 0 { enforce(); save() }
-        } else if wasActive || (state.applied && tick % 5 == 0) {
+        } else if wasLocked || (state.applied && tick % 5 == 0) {
             release()
         }
         readInbox()

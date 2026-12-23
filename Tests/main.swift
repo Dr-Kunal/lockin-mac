@@ -71,4 +71,20 @@ check(engineRun(ec) { g, go in go(12); g.skip(); g.postpone() }.last == .breakSt
 check(isTorClient("/Users/x/Library/Application Support/BraveSoftware/Brave-Browser/cldoidikboihgcjfkhdeidbpclkineef/1.0/tor-0.4.9.16-darwin-brave-0"), "Brave's Tor client")
 check(isTorClient("/opt/homebrew/bin/tor"), "plain tor")
 check(!isTorClient("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser") && !isTorClient("/usr/bin/tort") && !isTorClient("/bin/torch"), "other programs untouched")
+var ch = Config(); ch.challengeSites = ["reddit.com"]; ch.challengeApps = ["t.app"]; ch.sites = ["youtube.com"]
+var loose = ch; loose.challengeSites = []; loose.challengeApps = []; loose.sites = []
+let inCh = merge(current: ch, proposed: loose, active: false, challenge: true)
+check(inCh.challengeSites == ["reddit.com"] && inCh.challengeApps == ["t.app"] && inCh.sites == [], "challenge lists only grow, focus list free")
+let inFocus = merge(current: ch, proposed: loose, active: true, challenge: false)
+check(inFocus.sites == ["youtube.com"] && inFocus.challengeSites == [], "focus list only grows, challenge list free")
+var st = State(); st.config = ch
+check(st.blockedSites.isEmpty && !st.locked, "nothing blocked when idle")
+st.challenge = 60
+check(st.blockedSites == ["reddit.com"] && st.blockedApps == ["t.app"] && st.locked, "challenge alone")
+st.remaining = 60
+check(st.blockedSites == ["youtube.com", "reddit.com"], "both timers together")
+st.challenge = 0
+check(st.blockedSites == ["youtube.com"], "focus alone")
+let oldCfg = try! JSONDecoder().decode(Config.self, from: Data(#"{"sites":["a.com"]}"#.utf8))
+check(oldCfg.sites == ["a.com"] && oldCfg.challengeSites.contains("instagram.com") && oldCfg.challengeApps.isEmpty, "older settings get a challenge list")
 print("all checks passed")
