@@ -167,6 +167,7 @@ func enforceApps() {
         var buf = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &buf, UInt32(buf.count)) > 0 else { continue }
         let path = String(cString: buf)
+        if isTorClient(path) { kill(pid, SIGKILL); continue }
         guard let r = path.range(of: ".app/Contents/") else { continue }
         let contents = String(path[..<r.upperBound])
         if ids[contents] == nil {

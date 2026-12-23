@@ -68,4 +68,7 @@ check(engineRun(ec) { g, go in go(12); g.skip() }.last == .breakSkipped(.mini), 
 check(engineRun(ec) { g, go in go(12); g.postpone(); go(7) }.suffix(3) == [.breakPostponed(.mini), .preBreakStarted(.mini), .breakStarted(.mini)], "postponed break returns")
 ec.strictMini = true
 check(engineRun(ec) { g, go in go(12); g.skip(); g.postpone() }.last == .breakStarted(.mini), "no skipping when strict")
+check(isTorClient("/Users/x/Library/Application Support/BraveSoftware/Brave-Browser/cldoidikboihgcjfkhdeidbpclkineef/1.0/tor-0.4.9.16-darwin-brave-0"), "Brave's Tor client")
+check(isTorClient("/opt/homebrew/bin/tor"), "plain tor")
+check(!isTorClient("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser") && !isTorClient("/usr/bin/tort") && !isTorClient("/bin/torch"), "other programs untouched")
 print("all checks passed")

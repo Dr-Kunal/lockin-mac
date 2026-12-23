@@ -255,3 +255,9 @@ let essentials = [
     "live.net", "azureedge.net", "vscode-cdn.net", "visualstudio.com", "github.io", "sstatic.net", "atl-paas.net",
     "doist.com", "intuitcdn.net", "cloudflare.com", "jsdelivr.net", "claudeusercontent.com", "docker.com", "docker.io", "npmjs.org",
 ]
+
+/// Tor clients carry their own way out to the internet, so they don't run during a session.
+func isTorClient(_ path: String) -> Bool {
+    let name = (path as NSString).lastPathComponent
+    return name == "tor" || (name.hasPrefix("tor-") && name.contains("-brave"))
+}

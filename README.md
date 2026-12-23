@@ -84,3 +84,9 @@ Swift, with no dependencies. `Core` holds the shared rules, `Daemon` the system 
 ## Licence and credits
 
 [GPL-3.0](LICENSE). The built-in list in `Data/extra.txt` is merged from [hagezi/dns-blocklists](https://github.com/hagezi/dns-blocklists) (GPL-3.0), [oisd](https://github.com/sjhgvr/oisd) (GPL-3.0), [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (MIT) and [blocklistproject/Lists](https://github.com/blocklistproject/Lists) (Unlicense). Inspired by [SelfControl](https://github.com/SelfControlApp/selfcontrol).
+
+## Android (early)
+
+`android/` holds LockIn for Android phones (Android 12 or newer). It blocks Instagram, TikTok, Reels and YouTube Shorts all the time, and adds a Focus timer (1 minute to 1 day, extendable) that blocks chosen apps and sites, turns the screen grey and silences notifications while calls still ring. A home-screen widget starts it.
+
+Build with `cd android && ./gradlew assembleRelease`, then install `app/build/outputs/apk/release/app-release.apk`. Turn LockIn on under Settings > Accessibility.
