@@ -151,7 +151,7 @@ private fun ModeCard(m: Mode, current: Mode, title: String, detail: String, modi
 private fun AlwaysPanel() {
     Panel {
         Text("Always blocked", style = Look.head)
-        Text("Instagram, Reels, YouTube Shorts, TikTok, Tor and adult sites. These stay blocked with or without a session.", style = Look.note)
+        Text("Instagram, Reels, YouTube Shorts and TikTok, plus a safety filter. These stay blocked with or without a session.", style = Look.note)
     }
 }
 
