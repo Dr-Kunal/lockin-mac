@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _breaks = StateObject(wrappedValue: b)
     }
     var body: some Scene {
-        Window("LockIn", id: "main") { ContentView().environmentObject(store).environmentObject(breaks).frame(minWidth: 500, minHeight: 730).preferredColorScheme(.dark)
+        Window("LockIn", id: "main") { ContentView().environmentObject(store).environmentObject(breaks).frame(minWidth: 500, minHeight: 756).preferredColorScheme(.dark)
             .onOpenURL { store.open($0) } }
             .windowStyle(.hiddenTitleBar)
             .defaultSize(width: 540, height: 800)

@@ -168,7 +168,7 @@ struct ContentView: View {
                 ContentUnavailableView("Service not installed", systemImage: "lock.slash", description: Text("Run install.sh from the LockIn folder."))
             }
         }
-        .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 24)
+        .padding(.horizontal, 28).padding(.top, 34).padding(.bottom, 24)   // clear of the window buttons
         .frame(maxWidth: 640, maxHeight: .infinity, alignment: .top)
         .frame(maxWidth: .infinity)
         .foregroundStyle(Look.text)
