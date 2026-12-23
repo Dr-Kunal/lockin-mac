@@ -49,11 +49,17 @@ fun SessionScreen() {
     if (Store.active) Running() else Setup()
 }
 
+/** The session being set up, shared with the Start button pinned under the page. */
+object Draft {
+    var minutes by mutableStateOf(60L)
+    var mode by mutableStateOf(Mode.BLOCK)
+    var confirming by mutableStateOf(false)
+}
+
 @Composable
 private fun Setup() {
-    var minutes by rememberSaveable { mutableStateOf(60L) }
-    var mode by rememberSaveable { mutableStateOf(Mode.BLOCK) }
-    var confirming by rememberSaveable { mutableStateOf(false) }
+    var minutes by Draft::minutes
+    var mode by Draft::mode
     val stops = Rules.STOPS
     val last = (stops.size - 1).toFloat()
     val tint = Look.accent(mode)
@@ -73,13 +79,19 @@ private fun Setup() {
     }
     SiteList(mode)
     AlwaysPanel()
-    Primary("Start session", tint) { confirming = true }
-    if (confirming) AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text("Start a session of ${Rules.lengthText(minutes)}?") },
+}
+
+/** Always in view under the Session page, so it never needs scrolling to. */
+@Composable
+fun StartBar() {
+    val tint = Look.accent(Draft.mode)
+    Primary("Start session", tint) { Draft.confirming = true }
+    if (Draft.confirming) AlertDialog(
+        onDismissRequest = { Draft.confirming = false },
+        title = { Text("Start a session of ${Rules.lengthText(Draft.minutes)}?") },
         text = { Text("It can't be stopped early. You can only add time.") },
-        confirmButton = { TextButton({ confirming = false; Store.start(minutes, mode) }) { Text("Start, lock me in", color = tint) } },
-        dismissButton = { TextButton({ confirming = false }) { Text("Not yet", color = Look.soft) } },
+        confirmButton = { TextButton({ Draft.confirming = false; Store.start(Draft.minutes, Draft.mode) }) { Text("Start, lock me in", color = tint) } },
+        dismissButton = { TextButton({ Draft.confirming = false }) { Text("Not yet", color = Look.soft) } },
     )
 }
 

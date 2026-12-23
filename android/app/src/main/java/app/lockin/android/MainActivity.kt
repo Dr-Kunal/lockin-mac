@@ -67,8 +67,10 @@ fun Shell() {
     val glow = Look.accent(if (Store.active) Store.mode else Mode.BLOCK).copy(alpha = 0.10f)
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1C1712), Look.ink), endY = 1400f))
-            .background(Brush.radialGradient(listOf(glow, Color.Transparent), radius = 900f))
-            .safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
+            .background(Brush.radialGradient(listOf(glow, Color.Transparent), radius = 900f)).safeDrawingPadding(),
+    ) {
+    Column(
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -84,6 +86,10 @@ fun Shell() {
             Page.APPS -> AppsScreen()
             Page.PLANS -> PlansScreen()
         }
+    }
+    if (page == Page.SESSION && !Store.active) {
+        Column(Modifier.background(Look.ink.copy(alpha = 0.92f)).padding(horizontal = 18.dp, vertical = 12.dp)) { StartBar() }
+    }
     }
 }
 
