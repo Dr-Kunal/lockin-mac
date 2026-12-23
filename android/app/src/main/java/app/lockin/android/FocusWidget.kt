@@ -17,7 +17,7 @@ class FocusWidget : AppWidgetProvider() {
             val m = AppWidgetManager.getInstance(ctx)
             val ids = m.getAppWidgetIds(ComponentName(ctx, FocusWidget::class.java))
             if (ids.isEmpty()) return
-            val left = Focus(ctx).remainingMs()
+            Store.init(ctx); val left = Store.remainingMs()
             val v = RemoteViews(ctx.packageName, R.layout.widget)
             v.setTextViewText(R.id.title, if (left > 0) "Focusing" else "Focus")
             v.setTextViewText(R.id.left, if (left > 0) Rules.lengthText((left + 59_999) / 60_000) + " left" else "Tap to start")
