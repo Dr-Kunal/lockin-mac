@@ -80,7 +80,7 @@ class Guard : AccessibilityService() {
 
     private fun leave(pkg: String, why: String, vararg actions: Int) {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastAction < 700) return
+        if (now - lastAction < 1500) return       // one Back is enough; a second would close the app
         lastAction = now
         actions.forEachIndexed { i, a -> main.postDelayed({ performGlobalAction(a) }, i * 250L) }
         Toast.makeText(this, why, Toast.LENGTH_SHORT).show()
