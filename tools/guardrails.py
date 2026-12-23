@@ -42,6 +42,7 @@ def hosts():
     with urllib.request.urlopen(DODGE_LIST, timeout=60) as r:
         dodge = r.read().decode()
     safety = open(os.path.join(HERE, "..", "Data", "extra.txt")).read()
+    dodge += "\n" + open(os.path.join(HERE, "..", "Data", "dodge-extra.txt")).read()
     names = set(domains(dodge)) | set(domains(safety))
     names = sorted(names | {"www." + d for d in names if d.count(".") == 1})   # hosts has no wildcards
     if len(names) < 10000:
@@ -81,7 +82,9 @@ def installed_extensions():
 def profile():
     common = {"IncognitoModeAvailability": 1, "DnsOverHttpsMode": "off", "ForceGoogleSafeSearch": True,
               "BrowserGuestModeEnabled": False}
-    chrome = dict(common, ExtensionInstallBlocklist=["*"], ExtensionInstallAllowlist=installed_extensions(),
+    blur = "pbcoegikffnadpahojjhgdladmmddeji"   # HaramBlur: blurs explicit images and videos on any site, proxies too
+    chrome = dict(common, ExtensionInstallBlocklist=["*"], ExtensionInstallAllowlist=installed_extensions() + [blur],
+                  ExtensionInstallForcelist=[blur + ";https://clients2.google.com/service/update2/crx"],
                   ProxySettings={"ProxyMode": "system"})
     vpn = "majdfhpaihoncoakbjgbdhglocklcgno"   # VeePN, for the food program site
     brave = dict(common, TorDisabled=True, BraveVPNDisabled=True, URLBlocklist=["*"],

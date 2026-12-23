@@ -1,0 +1,4 @@
+# Filter-dodging sites found by hand, on top of the maintained list
+stealthy.co
+trickybird.com
+webproxy.stealthy.co
