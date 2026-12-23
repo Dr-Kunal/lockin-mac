@@ -33,6 +33,7 @@ class Guard : AccessibilityService() {
             val left = focus.remainingMs()
             val on = left > 0
             if (on && ticks % 10 == 0) focus.save(left)       // so a restart resumes from here
+            if (on) holdFamilyDns()
             if (on != focus.applied) {
                 if (on) Quiet.on(this@Guard) else { Quiet.off(this@Guard); Quiet.chime(this@Guard) }
                 focus.applied = on
@@ -58,6 +59,16 @@ class Guard : AccessibilityService() {
                 }
             }
             on && pkg in GUARDED && mentionsLockIn() -> leave(pkg, "LockIn stays on until focus ends", GLOBAL_ACTION_HOME)
+        }
+    }
+
+    /** If the family filter was set up, it stays set during focus. */
+    private fun holdFamilyDns() {
+        val cr = contentResolver
+        val host = android.provider.Settings.Global.getString(cr, "private_dns_specifier") ?: return
+        if (host != FAMILY_DNS) return
+        if (android.provider.Settings.Global.getString(cr, "private_dns_mode") != "hostname") {
+            runCatching { android.provider.Settings.Global.putString(cr, "private_dns_mode", "hostname") }
         }
     }
 
@@ -93,6 +104,7 @@ class Guard : AccessibilityService() {
 
     companion object {
         @Volatile var running = false
+        const val FAMILY_DNS = "adult-filter-dns.cleanbrowsing.org"
         const val YOUTUBE = "com.google.android.youtube"
         val SHORTS_VIEWS = listOf("reel_recycler", "reel_player_page_container", "reel_watch_player", "shorts_container")
         val GUARDED = setOf(
