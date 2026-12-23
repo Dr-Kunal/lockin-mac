@@ -42,6 +42,17 @@ It asks for your password because blocking runs as a system service. The first t
 
 LockIn opens at login and stays in the menu bar. You can turn that off in its menu.
 
+### Always-on guardrails (optional)
+
+These stay on with or without a timer:
+
+```sh
+sudo python3 tools/guardrails.py hosts   # filter-dodging sites and the safety list, blocked in every app
+python3 tools/guardrails.py profile      # browser lock: approve it in System Settings > General > Device Management
+```
+
+The browser lock keeps Chrome to the extensions it already has, with no private windows and SafeSearch on. Brave becomes a small browser for YouTube, Google and the one work site that needs the bundled VPN extension. Run `hosts` again now and then for the newest list.
+
 ## Before your first session
 
 - **You can't stop a session early.** Start with a few minutes.
