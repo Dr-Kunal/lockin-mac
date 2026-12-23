@@ -532,7 +532,7 @@ struct PlanCard: View {
 struct ChallengeProgress: View {
     @EnvironmentObject var store: Store
     var body: some View {
-        let s = store.state, len = max(s.challengeLength, s.challenge, 1), total = max(1, Int((len / 86400).rounded(.up)))
+        let s = store.state, len = max(s.challengeLength, s.challenge, 1), total = max(1, Int((len / 86400).rounded()))
         let day = min(Int((len - s.challenge) / 86400) + 1, total)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
