@@ -20,6 +20,7 @@ Many blockers only stop *new* connections, so a YouTube tab that was already ope
 - **Private blocks.** Block a site for good without it ever appearing in your list.
 - **Adult sites** are filtered during sessions by Cloudflare's family DNS plus a built-in list of about 132,000 domains. Google, Bing and Brave Search are kept in strict mode, and DuckDuckGo is closed because its strict mode can't be enforced.
 - **Apps.** Pick apps to keep closed.
+- **No Shorts.** YouTube Shorts are closed in Chrome, Brave and Safari all the time, so long videos stay usable while Shorts don't.
 - **Breaks.** Work for 25 minutes, then the screen goes black with a dim countdown. Nothing to watch, so you rest. Set the lengths, allow or forbid skipping, and let breaks wait while you are on a call.
 - **Focus plans.** Sessions that start by themselves, weekly or on one day.
 - **Wi-Fi login pages.** If the network needs a sign-in, LockIn lets the page through while your blocked sites stay blocked.

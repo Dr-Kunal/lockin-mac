@@ -33,7 +33,10 @@ import SwiftUI
         let full = state.active ? max(total, state.remaining) : 0
         if full != total { total = full; UserDefaults.standard.set(full, forKey: "total") }
         reloadIfNeeded()
+        ticks += 1
+        if ticks % 2 == 0 { closeShorts() }
     }
+    private var ticks = 0
 
     private var reloadedFor = "", reloading = false
     /// Pages opened before the session keep playing what they already downloaded, so reload them once the block is up.
@@ -115,6 +118,27 @@ import SwiftUI
         end tell
         """)?.executeAndReturnError(&err)
         if let err { NSLog("LockIn: could not reload tabs in \(id): \(err)") }
+    }
+}
+
+/// YouTube Shorts are blocked all the time; long videos stay. The site block can't tell them apart, so look at the tabs.
+@MainActor func closeShorts() {
+    let browsers = [("com.google.Chrome", "set URL of t to \"https://www.youtube.com/\""), ("com.brave.Browser", "set URL of t to \"https://www.youtube.com/\""),
+                    ("com.apple.Safari", "set URL of t to \"https://www.youtube.com/\"")]
+    for (id, action) in browsers where !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty {
+        var err: NSDictionary?
+        NSAppleScript(source: """
+        tell application id "\(id)"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    try
+                        if (URL of t) contains "youtube.com/shorts" then \(action)
+                    end try
+                end repeat
+            end repeat
+        end tell
+        """)?.executeAndReturnError(&err)
+        if let err, (err["NSAppleScriptErrorNumber"] as? Int) != -1743 { NSLog("LockIn: could not check tabs in \(id): \(err)") }
     }
 }
 
