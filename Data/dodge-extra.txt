@@ -2,3 +2,27 @@
 stealthy.co
 trickybird.com
 webproxy.stealthy.co
+# Blocked for good on this device
+reddit.com
+old.reddit.com
+new.reddit.com
+np.reddit.com
+m.reddit.com
+i.reddit.com
+amp.reddit.com
+sh.reddit.com
+out.reddit.com
+oauth.reddit.com
+gateway.reddit.com
+gql.reddit.com
+redd.it
+i.redd.it
+v.redd.it
+preview.redd.it
+external-preview.redd.it
+redditmedia.com
+styles.redditmedia.com
+a.thumbs.redditmedia.com
+b.thumbs.redditmedia.com
+redditstatic.com
+www.redditstatic.com

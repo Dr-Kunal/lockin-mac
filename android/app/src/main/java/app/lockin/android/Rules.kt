@@ -7,8 +7,9 @@ object Rules {
         "com.instagram.android", "com.instagram.lite",
         "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",                  // TikTok
         "org.torproject.torbrowser", "org.torproject.torbrowser_alpha", "org.torproject.android",
+        "com.reddit.frontpage",
     )
-    val alwaysSites = setOf("instagram.com", "cdninstagram.com", "tiktok.com")
+    val alwaysSites = setOf("instagram.com", "cdninstagram.com", "tiktok.com", "reddit.com", "redd.it", "redditmedia.com", "redditstatic.com")
 
     /** Blocked during focus unless changed in the app. */
     val focusApps = setOf(
